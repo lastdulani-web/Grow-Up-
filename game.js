@@ -166,7 +166,7 @@ addEventListener('resize', () => { if (G) { layout(); buildWalls(); } });
 
 function startLevel(g) {
   show('game'); music('game'); ['done', 'over', 'pause', 'portrait'].forEach(s => sheet(s, false));
-  layout();
+  renderPowers(); layout();   // power-ups first, so the canvas is measured at its final height
   const level = SAVE[g].level;
   G = { g, level, target: target(level), score: 0, coins: SAVE[g].coins, uses: {}, maxStage: 0, power: null, acc: 0, won: false,
     engine: Engine.create({ gravity: { y: -LIFT } }), walls: [], next: pickDrop(), cur: pickDrop(), aimX: LW / 2, cd: 0, fx: [], texts: [],
@@ -174,7 +174,7 @@ function startLevel(g) {
   G.engine.positionIterations = 8; G.engine.velocityIterations = 6;
   buildWalls();
   Events.on(G.engine, 'collisionStart', onCollide); Events.on(G.engine, 'collisionActive', onCollide);
-  renderPowers(); showNext(); hud();
+  showNext(); hud();
   tip(`Level ${level}: reach ${G.target} points`, 1800);
 }
 function buildWalls() {
@@ -365,8 +365,9 @@ function face(stage, x, y, r, ang = 0, alpha = 1) {
   cx.save(); cx.globalAlpha = alpha; cx.translate(x, y); cx.rotate(ang);
   cx.fillStyle = RING[stage]; cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.fill();
   cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(0, 0, r - 3, 0, 6.283); cx.fill();
-  const im = FACE[G.g + stage]; if (im && im.width) { cx.save(); cx.beginPath(); cx.arc(0, 0, r - 3, 0, 6.283); cx.clip(); cx.drawImage(im, -r + 2, -r + 2, (r - 2) * 2, (r - 2) * 2); cx.restore(); }
-  cx.lineWidth = Math.max(2.5, r * .09); cx.strokeStyle = RING[stage]; cx.beginPath(); cx.arc(0, 0, r - cx.lineWidth / 2, 0, 6.283); cx.stroke();
+  const lw = Math.max(2, r * .07), ri = r - lw, im = FACE[G.g + stage];   // the face fills exactly the space inside the ring
+  if (im && im.width) { cx.save(); cx.beginPath(); cx.arc(0, 0, ri + .5, 0, 6.283); cx.clip(); cx.drawImage(im, -ri, -ri, ri * 2, ri * 2); cx.restore(); }
+  cx.lineWidth = lw; cx.strokeStyle = RING[stage]; cx.beginPath(); cx.arc(0, 0, r - lw / 2, 0, 6.283); cx.stroke();
   cx.fillStyle = 'rgba(255,255,255,.5)'; cx.beginPath(); cx.ellipse(-r * .38, -r * .5, r * .2, r * .1, -.6, 0, 6.283); cx.fill();
   cx.restore();
 }
