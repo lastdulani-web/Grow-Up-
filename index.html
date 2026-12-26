@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Grow Up!</title>
+<meta name="claude:search" content="Grow Up!, a mobile merge puzzle game. Drop round family faces into a jar; two of the same age merge into the next life stage, from baby to toddler, teen, parent and finally grandparent. 100 score-target levels, a boy's and a girl's story, coin power-ups that send people to boarding school, college, a new job or back to the village, and 20 unlockable illustrated family portraits. Bright cartoon style; similar to Suika and fruit merge games, with no ads.">
+<meta name="theme-color" content="#1c0b38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grow Up!">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c0b38;--bg2:#2b1356;--card:#3a1d70;--ink:#fff;--soft:#d9c9ff;--yel:#ffd23f;--pink:#ff3fa4;--blue:#2fb6ff;--grn:#3ccf7a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;background:#000;color:var(--ink);font-family:'Fredoka',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.scr{position:fixed;inset:0;display:none;flex-direction:column}
+.scr.on{display:flex}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+.btn{display:block;width:100%;padding:15px 18px;border-radius:18px;background:var(--yel);color:#3b1a00;font-weight:700;font-size:19px;box-shadow:0 5px 0 #c98f00}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c98f00}
+.btn.alt{background:var(--card);color:#fff;box-shadow:0 5px 0 #200c45}
+.btn.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #a3125f}
+.sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,3,25,.72);z-index:20;padding:20px}
+.sheet.on{display:flex}
+.panel{width:100%;max-width:400px;max-height:88vh;overflow:auto;background:var(--bg2);border-radius:26px;padding:22px 20px;border:3px solid #5b33a8;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel h2{font-size:26px;font-weight:700;text-align:center;margin-bottom:14px;color:var(--yel)}
+.stack{display:grid;gap:14px}
+</style>
+</head>
+<body>
+
+<style>
+#tap{background:#000;align-items:center;justify-content:center;gap:16px}
+#tap p{font-size:22px;font-weight:600;color:#fff;animation:blink 1.4s ease-in-out infinite}
+#tap small{color:#8c80a8;font-size:14px}
+@keyframes blink{50%{opacity:.3}}
+#splash{background:#000;align-items:center;justify-content:center}
+#splash .sp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;opacity:0;transition:opacity .3s}
+#splash .sp.show{opacity:1}
+#splash .sp.show .z{animation:zoom 2.2s ease-out forwards}
+@keyframes zoom{from{transform:scale(.86)}to{transform:scale(1.04)}}
+#splash .cfs img{width:150px}
+#splash .cfs p{font-size:17px;color:#fff;text-align:center;letter-spacing:.5px}
+#splash .ladn img{width:200px}
+#splash .gl img{width:min(92vw,460px)}
+</style>
+<div id="tap" class="scr on"><p id="tapTxt">Loading…</p><small>Turn your sound on</small></div>
+<div id="splash" class="scr">
+ <div class="sp cfs"><div class="z" style="display:flex;flex-direction:column;align-items:center;gap:16px"><img src="assets/cfs.png" alt="Creative Foundation Software"><p>Creative Foundation Software</p></div></div>
+ <div class="sp ladn"><img class="z" src="assets/ladn.png" alt="ladn"></div>
+ <div class="sp gl"><img class="z" src="assets/logo.webp" alt="Grow Up!"></div>
+</div>
+
+<style>
+#menu{background:var(--bg);padding:calc(var(--sat) + 10px) 20px calc(var(--sab) + 16px);align-items:center;overflow:hidden}
+#menu .logo{width:min(96vw,430px);margin:-4px 0 4px}
+#menu .stories{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:420px}
+.story{background:var(--card);border-radius:22px;padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 5px 0 #200c45;border:3px solid transparent}
+.story:active{transform:translateY(3px);box-shadow:0 2px 0 #200c45}
+.story .faces{display:flex;align-items:flex-end}
+.story .faces img{width:42px;height:42px;margin:0 -5px;border-radius:50%;background:#fff3;border:2px solid #fff}
+.story .faces img:nth-child(2){width:54px;height:54px;z-index:1}
+.story b{font-size:21px;font-weight:700}
+.story span{font-size:14px;color:var(--soft)}
+.story.his{border-color:var(--blue)}.story.her{border-color:var(--pink)}
+#menu .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:420px;margin-top:16px}
+#menu .orig{margin-top:auto;font-size:13px;color:#a796d4}
+</style>
+<div id="menu" class="scr">
+ <img class="logo" src="assets/logo.webp" alt="Grow Up!">
+ <div class="stories">
+  <button class="story his" id="sHis"><div class="faces"><img src="assets/faces/m0.webp" alt=""><img src="assets/faces/m4.webp" alt=""><img src="assets/faces/m10.webp" alt=""></div><b>His story</b><span id="hisLv">Level 1</span></button>
+  <button class="story her" id="sHer"><div class="faces"><img src="assets/faces/f0.webp" alt=""><img src="assets/faces/f4.webp" alt=""><img src="assets/faces/f10.webp" alt=""></div><b>Her story</b><span id="herLv">Level 1</span></button>
+ </div>
+ <div class="row"><button class="btn alt" id="bGal">🖼️ Portraits</button><button class="btn alt" id="bSet">⚙️ Settings</button></div>
+ <p class="orig">A ladn's Original · No ads, ever</p>
+</div>
+
+<style>
+#game{background:var(--bg)}
+#hud{padding:calc(var(--sat) + 6px) 12px 4px;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+#hud .ib{width:44px;height:44px;border-radius:14px;background:var(--card);font-size:20px;display:flex;align-items:center;justify-content:center}
+#hud .lv{display:flex;flex-direction:column;gap:5px}
+#hud .lv b{font-size:16px;font-weight:600}
+#hud .lv b em{font-style:normal;color:var(--soft);font-weight:400;font-size:14px}
+#hud .bar{height:12px;border-radius:8px;background:#0e0420;overflow:hidden;border:2px solid #4a2590}
+#hud .bar i{display:block;height:100%;width:0;background:var(--grn);border-radius:6px;transition:width .3s}
+#hud .coins{background:var(--card);border-radius:14px;padding:0 12px;height:44px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:18px;color:var(--yel)}
+#wrap{flex:1;position:relative;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#pw{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:6px 8px calc(var(--sab) + 8px)}
+.pu{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--card);border-radius:14px;padding:6px 0 5px;font-size:23px;line-height:1;box-shadow:0 3px 0 #200c45}
+.pu small{font-size:11px;color:var(--yel);font-weight:600}
+.pu.sel{background:var(--yel);box-shadow:0 3px 0 #c98f00}.pu.sel small{color:#3b1a00}
+.pu.poor{opacity:.45}
+#tip{position:absolute;left:12px;right:12px;top:6px;text-align:center;font-size:15px;font-weight:600;background:rgba(10,3,25,.85);border-radius:14px;padding:9px 10px;display:none;z-index:2;color:var(--yel)}
+#tip.on{display:block}
+</style>
+<div id="game" class="scr">
+ <div id="hud"><button class="ib" id="bPause" aria-label="Pause">⏸</button>
+  <div class="lv"><b id="lvTxt">Level 1 <em>0 / 50</em></b><div class="bar"><i id="lvBar"></i></div></div>
+  <div class="coins">🪙 <span id="coinTxt">0</span></div></div>
+ <div id="wrap"><canvas id="cv"></canvas><div id="tip"></div></div>
+ <div id="pw"></div>
+</div>
+
+<style>
+.big{font-size:56px;text-align:center;line-height:1.1}
+.cent{text-align:center;color:var(--soft);font-size:17px;line-height:1.45}
+.set{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:16px;padding:14px 16px;font-size:18px;font-weight:500}
+.tg{width:56px;height:32px;border-radius:20px;background:#170830;position:relative;transition:background .2s;flex:none}
+.tg::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.tg[aria-checked=true]{background:var(--grn)}.tg[aria-checked=true]::after{left:28px}
+#about .panel{text-align:center}
+#about .credit{margin:14px 0 0}
+#about .credit h4{font-size:12px;letter-spacing:1.2px;color:var(--yel);font-weight:600;text-transform:uppercase}
+#about .credit p{font-size:16px;line-height:1.4}
+#about .credit p small{color:var(--soft);font-size:13px}
+#about hr{border:0;border-top:2px dashed #5b33a8;margin:18px 0 4px}
+.galg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.gcard{background:var(--card);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.gcard .ph{aspect-ratio:4/5;background:#170830 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:30px}
+.gcard p{padding:7px 9px 9px;font-size:13px;line-height:1.25}
+.gcard p small{display:block;color:var(--soft);font-size:11px}
+#portrait .panel{padding:16px}
+#portrait img{width:100%;border-radius:16px;display:block;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+#portrait h3{font-size:24px;font-weight:700;color:var(--yel);text-align:center;margin:10px 0 2px}
+#portrait .cat{text-align:center;font-size:13px;letter-spacing:1px;color:var(--soft);text-transform:uppercase}
+#portrait .ch{text-align:center;font-size:16px;margin:8px 0 4px}
+#portrait .hint{text-align:center;font-size:12px;color:#9c8bc7;margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 110px);transform:translateX(-50%);background:#0d0420;border:2px solid var(--yel);color:#fff;border-radius:16px;padding:10px 16px;font-size:16px;font-weight:500;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+
+<div id="pause" class="sheet"><div class="panel stack"><h2>Paused</h2>
+ <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart level</button><button class="btn alt" id="bHelp2">How to play</button><button class="btn alt" id="bSet2">Settings</button><button class="btn alt" id="bQuit">Main menu</button></div></div>
+
+<div id="settings" class="sheet"><div class="panel stack"><h2>Settings</h2>
+ <div class="set">🎵 Music<button class="tg" role="switch" id="tMusic" aria-label="Music"></button></div>
+ <div class="set">🔊 Sound effects<button class="tg" role="switch" id="tSfx" aria-label="Sound effects"></button></div>
+ <div class="set">📳 Vibrations<button class="tg" role="switch" id="tVib" aria-label="Vibrations"></button></div>
+ <button class="btn alt" id="bAbout">ℹ️ About Grow Up!</button>
+ <button class="btn alt" id="bReset" style="font-size:16px">Reset all progress</button>
+ <button class="btn" id="bSetClose">Done</button></div></div>
+
+<div id="about" class="sheet"><div class="panel">
+ <img src="assets/logo.webp" alt="Grow Up!" style="width:100%;margin:-6px 0 0">
+ <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.0</p>
+ <p style="font-size:20px;font-weight:600;margin-top:8px">Merge. Age. Discover.</p>
+ <p class="cent" style="font-size:15px;margin-top:8px">Drop the family into the jar, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock all 20 family portraits, and laugh at life along the way.</p>
+ <div id="credits"></div>
+ <hr>
+ <div class="credit"><h4>Your story so far</h4><p id="aboutStats"></p></div>
+ <div class="credit"><h4>Promise</h4><p>No ads. No tracking. No sign-up.<br><small>Everything stays on your phone and works offline.</small></p></div>
+ <div class="credit"><h4>Special thanks</h4><p style="font-size:15px">To the creative tools and independent artists whose contributions helped bring Grow Up! to life.<br><br>And to the wonderful, unpredictable nature of family life that inspired its humour, characters, and surprises.</p></div>
+ <p style="margin:18px 0 6px;font-size:14px;color:var(--soft)">Developed by Last Dulani<br>© 2026 Last Dulani. All rights reserved.</p>
+ <button class="btn" id="bAboutClose" style="margin-top:12px">Close</button></div></div>
+
+<div id="help" class="sheet"><div class="panel stack"><h2>How to play</h2>
+ <p class="cent">👆 Slide your finger to aim, let go to drop.</p>
+ <p class="cent">👶 + 👶 = 🧒 Two of the same age merge and grow up.</p>
+ <p class="cent">🎯 Reach the level's score to clear it. Every 5 levels unlocks a family portrait.</p>
+ <p class="cent">🏠 Don't let the house get crowded past the red line!</p>
+ <p class="cent">🪙 Spend coins at the bottom to send someone off to school, work or kumusha, or to make them grow up fast. Tap a power-up, then tap the person.</p>
+ <button class="btn" id="bHelpOk">Let's grow!</button></div></div>
+
+<div id="done" class="sheet"><div class="panel stack" style="text-align:center"><div class="big">🎉</div><h2 id="doneT">Level complete!</h2><p class="cent" id="doneP"></p><button class="btn" id="bNext">Next level</button><button class="btn alt" id="bDoneMenu">Main menu</button></div></div>
+
+<div id="over" class="sheet"><div class="panel stack" style="text-align:center"><div class="big">🏠💥</div><h2>The house is too crowded!</h2><p class="cent" id="overP"></p><button class="btn" id="bRetry">Try again</button><button class="btn alt" id="bOverMenu">Main menu</button></div></div>
+
+<div id="portrait" class="sheet"><div class="panel"><p class="cat" id="pNew" style="color:var(--yel);margin-bottom:8px"></p><img id="pImg" alt="Family portrait"><h3 id="pT"></h3><p class="cat" id="pC"></p><p class="ch" id="pCh"></p><p class="hint">Press and hold the picture to save it to your Photos</p><button class="btn" id="bPortOk">Continue</button></div></div>
+
+<div id="gallery" class="sheet"><div class="panel"><h2>Family portraits</h2><p class="cent" id="galN" style="margin:-6px 0 12px;font-size:15px"></p><div class="galg" id="galG"></div><button class="btn" id="bGalClose" style="margin-top:14px">Close</button></div></div>
+
+<div id="confirm" class="sheet"><div class="panel stack" style="text-align:center"><h2 id="cfT">Are you sure?</h2><p class="cent" id="cfP"></p><button class="btn pink" id="cfYes">Yes</button><button class="btn alt" id="cfNo">Cancel</button></div></div>
+
+<div id="toast"></div>
+<label id="hapL" style="position:fixed;left:-100px;top:-100px;opacity:0;pointer-events:none"><input type="checkbox" switch id="hapI" tabindex="-1"></label>
+<script src="matter.min.js"></script>
+<script src="portraits.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
