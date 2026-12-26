@@ -24,7 +24,7 @@ const RADII = [15, 20, 26, 32, 38, 45, 52, 60, 68, 77, 86];
 const RING = ['#ffd6e7', '#ffd23f', '#ff8a3d', '#3ccf7a', '#2fb6ff', '#8a5cff', '#ff3fa4', '#1fc7b6', '#f0a020', '#9aa7c7', '#ffffff'];
 const PTS = s => s * (s + 1) / 2;            // points for growing into stage s
 const DROP_W = [36, 28, 20, 11, 5];
-const target = n => Math.round((40 + 14 * n + 0.07 * n * n) / 5) * 5;
+const target = n => Math.round((240 + 14 * n + 0.06 * n * n) / 10) * 10;
 const POWERS = [
   { id: 'school', ico: '🎒', name: 'Boarding school', cost: 12, ok: s => s === 2 || s === 3, who: 'a kid or preteen', line: ["Bye Dad! I'll write!", "Bye Mum! I'll write!"] },
   { id: 'college', ico: '🎓', name: 'Off to college', cost: 18, ok: s => s === 4 || s === 5, who: 'a teen or young adult', line: ['Finally, freedom!', 'Finally, freedom!'] },
@@ -74,7 +74,7 @@ function tone(f, d, type = 'sine', v = .2, slide = 0, at = 0) {
   o.connect(g); g.connect(A.fx); o.start(t); o.stop(t + d + .02);
 }
 const SFX = {
-  drop() { tone(340, .09, 'sine', .14, -120); },
+  drop() { tone(300, .1, 'sine', .14, 260); },
   merge(s) { const b = 420 * Math.pow(1.09, s); tone(b, .16, 'triangle', .22, b * .5); tone(b * 1.5, .12, 'sine', .1, 0, .05); },
   big() { [523, 659, 784, 1046].forEach((f, i) => tone(f, .35, 'triangle', .18, 0, i * .08)); },
   coin() { tone(1318, .06, 'square', .05); tone(1760, .12, 'square', .05, 0, .05); },
@@ -140,6 +140,7 @@ const CREDITS = [
 ];
 $('credits').innerHTML = CREDITS.map(([h, p]) => `<div class="credit"><h4>${h}</h4><p>${p}</p></div>`).join('');
 $('bAbout').onclick = () => {
+  $('about').querySelector('.panel').scrollTop = 0;
   const n = Object.keys(SAVE.portraits).length;
   $('aboutStats').innerHTML = `His story: level ${Math.min(100, SAVE.m.level)} · best ${SAVE.m.best}<br>Her story: level ${Math.min(100, SAVE.f.level)} · best ${SAVE.f.best}<br>Portraits: ${n} of 20<br>Elders grown: ${SAVE.m.sekuru + SAVE.f.sekuru}`;
   sheet('about'); };
@@ -152,12 +153,14 @@ $('bHelp2').onclick = () => { sheet('pause', false); openHelp(); };
 const { Engine, Bodies, Body, Composite, Events } = Matter;
 const cv = $('cv'), cx = cv.getContext('2d');
 let G = null, LW = 390, LH = 600, SC = 1, DPR = 1;
-const J = { l: 10, r: 380, top: 70, bot: 590, line: 92, aimY: 40 };
+// People float UP: J.top is the ceiling they pile against, J.bot is the open doorway, J.line the crowd line just inside it.
+const J = { l: 10, r: 380, top: 8, bot: 510, line: 488, aimY: 555 };
+const LIFT = 2.3, LAUNCH = 17, STEP = 1 / 120;   // upward pull, launch speed, physics step
 function layout() {
   const w = $('wrap').clientWidth, h = $('wrap').clientHeight; if (!w || !h) return;
   DPR = Math.min(2, window.devicePixelRatio || 1); cv.width = w * DPR; cv.height = h * DPR;
   SC = w / LW; LH = h / SC;
-  J.bot = LH - 8; J.top = Math.max(64, Math.min(92, LH * .1)); J.line = J.top + 22; J.aimY = J.top - 30;
+  J.top = 8; J.bot = LH - 88; J.line = J.bot - 22; J.aimY = LH - 43;
 }
 addEventListener('resize', () => { if (G) { layout(); buildWalls(); } });
 
@@ -165,23 +168,24 @@ function startLevel(g) {
   show('game'); music('game'); ['done', 'over', 'pause', 'portrait'].forEach(s => sheet(s, false));
   layout();
   const level = SAVE[g].level;
-  G = { g, level, target: target(level), score: 0, coins: SAVE[g].coins, uses: {}, maxStage: 0, power: null,
-    engine: Engine.create({ gravity: { y: 1.15 } }), walls: [], next: pickDrop(), cur: pickDrop(), aimX: LW / 2, cd: 0, fx: [], texts: [],
+  G = { g, level, target: target(level), score: 0, coins: SAVE[g].coins, uses: {}, maxStage: 0, power: null, acc: 0, won: false,
+    engine: Engine.create({ gravity: { y: -LIFT } }), walls: [], next: pickDrop(), cur: pickDrop(), aimX: LW / 2, cd: 0, fx: [], texts: [],
     over: 0, done: false, paused: false, t: 0, warnT: 0, legend: false };
   G.engine.positionIterations = 8; G.engine.velocityIterations = 6;
   buildWalls();
   Events.on(G.engine, 'collisionStart', onCollide); Events.on(G.engine, 'collisionActive', onCollide);
-  renderPowers(); hud();
+  renderPowers(); showNext(); hud();
   tip(`Level ${level}: reach ${G.target} points`, 1800);
 }
 function buildWalls() {
   const E = G.engine; G.walls.forEach(w => Composite.remove(E.world, w));
   const th = 60, opt = { isStatic: true, friction: .5, restitution: .1, label: 'wall' };
-  G.walls = [Bodies.rectangle((J.l + J.r) / 2, J.bot + th / 2, J.r - J.l + th * 2, th, opt),
-    Bodies.rectangle(J.l - th / 2, (J.top + J.bot) / 2 - 200, th, J.bot - J.top + 400, opt),
-    Bodies.rectangle(J.r + th / 2, (J.top + J.bot) / 2 - 200, th, J.bot - J.top + 400, opt)];
+  G.walls = [Bodies.rectangle((J.l + J.r) / 2, J.top - th / 2, J.r - J.l + th * 2, th, opt),
+    Bodies.rectangle(J.l - th / 2, (J.top + J.bot) / 2 + 200, th, J.bot - J.top + 400, opt),
+    Bodies.rectangle(J.r + th / 2, (J.top + J.bot) / 2 + 200, th, J.bot - J.top + 400, opt)];
   Composite.add(E.world, G.walls);
 }
+function showNext() { $('nxt').src = `assets/faces/${G.g}${G.next}.webp`; $('nxt').alt = 'Next: ' + stageName(G.next, G.g); $('nxt').style.borderColor = RING[G.next]; }
 function pickDrop() { const tot = DROP_W.reduce((a, b) => a + b); let r = Math.random() * tot; for (let i = 0; i < DROP_W.length; i++) { if ((r -= DROP_W[i]) < 0) return i; } return 0; }
 function addPerson(stage, x, y, vy = 0) {
   const b = Bodies.circle(x, y, RADII[stage], { restitution: .12, friction: .35, frictionAir: .01, density: .0012, label: 'p' });
@@ -201,7 +205,7 @@ function doMerges() {
       G.score += 100; G.coins += 50; SAVE[G.g].sekuru++; burst(x, y, '#ffd23f', 40); SFX.big(); haptic(60);
       say(x, y, G.g === 'm' ? 'Legends! The whole village is proud!' : 'Legends! The whole village is proud!', '#ffd23f'); toast('🌟 Family legends! +50 coins');
     } else {
-      const nb = addPerson(s, x, y); Body.setVelocity(nb, { x: 0, y: -1.2 });
+      const nb = addPerson(s, x, y); Body.setVelocity(nb, { x: 0, y: 1.2 });
       G.score += PTS(s); G.coins += s; G.maxStage = Math.max(G.maxStage, s);
       burst(x, y, RING[s], 10 + s * 2); SFX.merge(s); haptic(s >= 8 ? 35 : 14);
       if (s >= 4 || Math.random() < .45) say(x, y - RADII[s], STAGES[s][G.g], RING[s]);
@@ -211,7 +215,7 @@ function doMerges() {
   }
 }
 function burst(x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3.5; G.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, t: .7 + Math.random() * .4, col, r: 2 + Math.random() * 3 }); } }
-function say(x, y, txt, col) { G.texts.push({ x: Math.max(70, Math.min(LW - 70, x)), y, txt, col, t: 1.6 }); }
+function say(x, y, txt, col) { G.texts.push({ x: Math.max(70, Math.min(LW - 70, x)), y: Math.max(J.top + 66, y), txt, col, t: 1.6 }); }
 let tipT; function tip(t, ms = 1600) { const el = $('tip'); el.textContent = t; el.classList.add('on'); clearTimeout(tipT); if (ms) tipT = setTimeout(() => el.classList.remove('on'), ms); }
 
 function hud() {
@@ -243,7 +247,7 @@ function usePower(px, py) {
   const line = P.line[G.g === 'm' ? 0 : 1];
   if (P.id === 'grow') {
     const s = hit.stage + 1, x = hit.position.x, y = hit.position.y; Composite.remove(G.engine.world, hit);
-    addPerson(s, x, y - (RADII[s] - RADII[s - 1])); G.maxStage = Math.max(G.maxStage, s); burst(x, y, RING[s], 16); SFX.merge(s); say(x, y - RADII[s], line, '#ffd23f');
+    addPerson(s, x, y + (RADII[s] - RADII[s - 1])); G.maxStage = Math.max(G.maxStage, s); burst(x, y, RING[s], 16); SFX.merge(s); say(x, y - RADII[s], line, '#ffd23f');
   } else {
     Composite.remove(G.engine.world, hit); G.fx.push({ kind: 'leave', x: hit.position.x, y: hit.position.y, stage: hit.stage, ico: P.ico, t: 1.6, a: hit.angle });
     SFX.whoosh(); say(hit.position.x, hit.position.y - hit.circleRadius, line, '#ffd23f');
@@ -263,8 +267,8 @@ cv.addEventListener('mousedown', down); addEventListener('mousemove', move); add
 function drop() {
   if (G.cd > 0 || G.paused || G.done) return;
   const r = RADII[G.cur], x = Math.max(J.l + r + 1, Math.min(J.r - r - 1, G.aimX));
-  addPerson(G.cur, x, J.aimY, 2); G.maxStage = Math.max(G.maxStage, G.cur); SFX.drop(); haptic(8);
-  G.cur = G.next; G.next = pickDrop(); G.cd = .5;
+  addPerson(G.cur, x, J.aimY, -LAUNCH); G.maxStage = Math.max(G.maxStage, G.cur); SFX.drop(); haptic(8);
+  G.cur = G.next; G.next = pickDrop(); G.cd = .32; showNext();
 }
 
 // pause / end
@@ -275,12 +279,15 @@ $('bQuit').onclick = () => { sheet('pause', false); toMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.done && !G.paused) { G.paused = true; sheet('pause'); } if (document.hidden && A.ctx) A.ctx.suspend(); else if (A.ctx) A.ctx.resume(); });
 
 function levelDone() {
-  G.done = true; SFX.win(); haptic(50);
+  G.done = G.won = true; SFX.win(); haptic(50); tip('🎉 Level complete!', 2000);
   const S = SAVE[G.g], bonus = 10 + Math.floor(G.level / 2);
   G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1; persist();
   for (let i = 0; i < 4; i++) setTimeout(() => G && burst(60 + Math.random() * 270, 150 + Math.random() * 200, RING[(Math.random() * 11) | 0], 30), i * 180);
   const portraitIdx = lv % 5 === 0 ? (lv === 100 ? 0 : lv / 5) : -1;
+  const run = G;
   setTimeout(() => {
+    if (G !== run) return;
+    S.coins = G.coins; S.best = Math.max(S.best, G.score); persist();
     $('doneT').textContent = lv === 100 ? 'You grew the whole family!' : `Level ${lv} complete!`;
     $('doneP').innerHTML = `Score ${G.score} · +${bonus} coins<br>${portraitIdx >= 0 ? '🖼️ You unlocked a family portrait!' : `Next portrait at level ${Math.ceil((lv + 1) / 5) * 5}`}`;
     $('bNext').textContent = lv === 100 ? 'See the finale' : portraitIdx >= 0 ? 'See your portrait' : 'Next level';
@@ -293,7 +300,7 @@ function levelDone() {
       } else startLevel(G.g);
     };
     $('bDoneMenu').onclick = () => { sheet('done', false); if (portraitIdx >= 0) { SAVE.portraits[portraitIdx] = { face: G.g + Math.max(1, G.maxStage) }; persist(); } toMenu(); };
-  }, 900);
+  }, 2200);
 }
 function finale() { toMenu(); toast('🎉 The end… for now! Thank you for playing Grow Up!', 4500); }
 function gameOver() {
@@ -322,21 +329,32 @@ $('bGal').onclick = () => {
 };
 $('bGalClose').onclick = () => sheet('gallery', false);
 
+// ---------- closing windows: X in the corner, or tap outside ----------
+for (const [id, btn] of [['pause', 'bResume'], ['settings', 'bSetClose'], ['about', 'bAboutClose'], ['help', 'bHelpOk'], ['portrait', 'bPortOk'], ['gallery', 'bGalClose'], ['confirm', 'cfNo']]) {
+  const sh = $(id), box = document.createElement('div'), x = document.createElement('button');
+  box.className = 'box'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close');
+  box.append(sh.querySelector('.panel'), x); sh.append(box);
+  x.onclick = () => $(btn).click();
+  sh.onclick = e => { if (e.target === sh) $(btn).click(); };
+}
+
 // ---------- loop & draw ----------
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (G && !G.paused) {
     G.t += dt; G.cd = Math.max(0, G.cd - dt);
+    if (!G.done || G.won) { // keep moving after a win so the last merge is seen
+      G.acc += dt; while (G.acc >= STEP) { G.acc -= STEP; Engine.update(G.engine, STEP * 1000); doMerges(); }
+    }
     if (!G.done) {
-      Engine.update(G.engine, dt * 1000); doMerges();
       // crowding check
       let high = false;
-      for (const b of Composite.allBodies(G.engine.world)) if (b.label === 'p' && G.t - b.born > 1.2 && b.position.y - b.circleRadius < J.line && Math.abs(b.velocity.y) < 1.5) { high = true; break; }
+      for (const b of Composite.allBodies(G.engine.world)) if (b.label === 'p' && G.t - b.born > 1.2 && b.position.y + b.circleRadius > J.line && Math.abs(b.velocity.y) < 1.5) { high = true; break; }
       if (high) { G.over += dt; if (G.warnT <= 0) { G.warnT = 1; SFX.warn(); tip('🏠 The house is getting crowded!', 1200); } G.warnT -= dt; if (G.over > 2.6) gameOver(); }
       else G.over = Math.max(0, G.over - dt * 2);
     }
-    for (const f of G.fx) { f.t -= dt; if (f.kind === 'leave') { f.y -= 160 * dt; f.x += Math.sin(f.t * 6) * .6; } else { f.x += f.vx; f.y += f.vy; f.vy += .12; } }
+    for (const f of G.fx) { f.t -= dt; if (f.kind === 'leave') { f.y += 260 * dt; f.x += Math.sin(f.t * 6) * .6; } else { f.x += f.vx; f.y += f.vy; f.vy += .12; } }
     G.fx = G.fx.filter(f => f.t > 0);
     for (const t of G.texts) { t.t -= dt; t.y -= 18 * dt; } G.texts = G.texts.filter(t => t.t > 0);
   }
@@ -355,7 +373,7 @@ function face(stage, x, y, r, ang = 0, alpha = 1) {
 function draw() {
   cx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); cx.clearRect(0, 0, LW, LH);
   // jar
-  cx.fillStyle = '#2b1356'; roundRect(J.l - 6, J.top - 6, J.r - J.l + 12, J.bot - J.top + 12, 26); cx.fill();
+  cx.fillStyle = '#2b1356'; roundRect(J.l - 6, J.top - 6, J.r - J.l + 12, J.bot - J.top + 6, 26); cx.fill();
   cx.fillStyle = '#331a66'; roundRect(J.l, J.top, J.r - J.l, J.bot - J.top, 20); cx.fill();
   cx.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 6; i++) cx.fillRect(J.l + 20 + i * 62, J.top, 24, J.bot - J.top);
   // crowd line
@@ -363,11 +381,8 @@ function draw() {
   cx.beginPath(); cx.moveTo(J.l + 6, J.line); cx.lineTo(J.r - 6, J.line); cx.stroke(); cx.setLineDash([]);
   // aim
   if (!G.done) { const r = RADII[G.cur], x = Math.max(J.l + r + 1, Math.min(J.r - r - 1, G.aimX));
-    cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 2; cx.setLineDash([4, 8]); cx.beginPath(); cx.moveTo(x, J.aimY + r); cx.lineTo(x, J.bot); cx.stroke(); cx.setLineDash([]);
-    face(G.cur, x, J.aimY, r, 0, G.cd > 0 ? .4 : 1);
-    // next preview
-    cx.fillStyle = 'rgba(255,255,255,.7)'; cx.font = '600 12px Fredoka, sans-serif'; cx.textAlign = 'right'; cx.fillText('Next', J.r - 34, J.aimY - 18);
-    face(G.next, J.r - 16, J.aimY - 22, 14); }
+    cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 2; cx.setLineDash([4, 8]); cx.beginPath(); cx.moveTo(x, J.aimY - r); cx.lineTo(x, J.top); cx.stroke(); cx.setLineDash([]);
+    face(G.cur, x, J.aimY, r, 0, G.cd > 0 ? .4 : 1); }
   for (const b of Composite.allBodies(G.engine.world)) if (b.label === 'p') face(b.stage, b.position.x, b.position.y, b.circleRadius, b.angle);
   for (const f of G.fx) {
     if (f.kind === 'leave') { face(f.stage, f.x, f.y, RADII[f.stage] * Math.min(1, f.t), f.a, Math.min(1, f.t)); cx.font = `${22}px sans-serif`; cx.textAlign = 'center'; cx.fillText(f.ico, f.x + RADII[f.stage] * .7, f.y - RADII[f.stage] * .6); }

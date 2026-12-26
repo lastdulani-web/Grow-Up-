@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Grow Up!</title>
-<meta name="claude:search" content="Grow Up!, a mobile merge puzzle game. Drop round family faces into a jar; two of the same age merge into the next life stage, from baby to toddler, teen, parent and finally grandparent. 100 score-target levels, a boy's and a girl's story, coin power-ups that send people to boarding school, college, a new job or back to the village, and 20 unlockable illustrated family portraits. Bright cartoon style; similar to Suika and fruit merge games, with no ads.">
+<meta name="claude:search" content="Grow Up!, a mobile merge puzzle game. Launch round family faces upward so they pile against the ceiling; two of the same age merge into the next life stage, from baby to toddler, teen, parent and finally grandparent. 100 score-target levels, a boy's and a girl's story, coin power-ups that send people to boarding school, college, a new job or back to the village, and 20 unlockable illustrated family portraits. Bright cartoon style; similar to Suika and fruit merge games, with no ads.">
 <meta name="theme-color" content="#1c0b38">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <style>
 :root{--bg:#1c0b38;--bg2:#2b1356;--card:#3a1d70;--ink:#fff;--soft:#d9c9ff;--yel:#ffd23f;--pink:#ff3fa4;--blue:#2fb6ff;--grn:#3ccf7a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{height:100%;background:#000;color:var(--ink);font-family:'Fredoka',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+html,body{height:100%;background:#000;color:var(--ink);font-family:'Fredoka',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .scr{position:fixed;inset:0;display:none;flex-direction:column}
 .scr.on{display:flex}
@@ -27,9 +27,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c98f00}
 .btn.alt{background:var(--card);color:#fff;box-shadow:0 5px 0 #200c45}
 .btn.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #a3125f}
-.sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,3,25,.72);z-index:20;padding:20px}
+.sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,3,25,.72);z-index:20;padding:calc(var(--sat) + 56px) 32px calc(var(--sab) + 56px);cursor:pointer}
 .sheet.on{display:flex}
-.panel{width:100%;max-width:400px;max-height:88vh;overflow:auto;background:var(--bg2);border-radius:26px;padding:22px 20px;border:3px solid #5b33a8;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.box{position:relative;width:100%;max-width:380px;max-height:100%;display:flex;cursor:auto}
+.x{position:absolute;top:-16px;right:-14px;width:46px;height:46px;border-radius:50%;background:var(--pink);color:#fff;font-size:20px;font-weight:700;line-height:1;border:3px solid #fff;z-index:2}
+.panel{width:100%;max-width:380px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;cursor:auto;background:var(--bg2);border-radius:26px;padding:22px 20px;border:3px solid #5b33a8;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .panel h2{font-size:26px;font-weight:700;text-align:center;margin-bottom:14px;color:var(--yel)}
 .stack{display:grid;gap:14px}
 </style>
@@ -84,8 +86,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 </div>
 
 <style>
-#game{background:var(--bg)}
-#hud{padding:calc(var(--sat) + 6px) 12px 4px;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+#game{background:var(--bg);touch-action:none}
+#hud{padding:calc(var(--sat) + 6px) 12px 4px;display:grid;grid-template-columns:44px 1fr auto auto;gap:9px;align-items:center}
 #hud .ib{width:44px;height:44px;border-radius:14px;background:var(--card);font-size:20px;display:flex;align-items:center;justify-content:center}
 #hud .lv{display:flex;flex-direction:column;gap:5px}
 #hud .lv b{font-size:16px;font-weight:600}
@@ -93,6 +95,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #hud .bar{height:12px;border-radius:8px;background:#0e0420;overflow:hidden;border:2px solid #4a2590}
 #hud .bar i{display:block;height:100%;width:0;background:var(--grn);border-radius:6px;transition:width .3s}
 #hud .coins{background:var(--card);border-radius:14px;padding:0 12px;height:44px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:18px;color:var(--yel)}
+#hud .nx{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.1;color:var(--soft)}
+#nxt{width:34px;height:34px;border-radius:50%;background:#fff9;border:3px solid #fff}
 #wrap{flex:1;position:relative;min-height:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #pw{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:6px 8px calc(var(--sab) + 8px)}
@@ -106,6 +110,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 <div id="game" class="scr">
  <div id="hud"><button class="ib" id="bPause" aria-label="Pause">⏸</button>
   <div class="lv"><b id="lvTxt">Level 1 <em>0 / 50</em></b><div class="bar"><i id="lvBar"></i></div></div>
+  <div class="nx">Next<img id="nxt" alt=""></div>
   <div class="coins">🪙 <span id="coinTxt">0</span></div></div>
  <div id="wrap"><canvas id="cv"></canvas><div id="tip"></div></div>
  <div id="pw"></div>
@@ -152,9 +157,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 <div id="about" class="sheet"><div class="panel">
  <img src="assets/logo.webp" alt="Grow Up!" style="width:100%;margin:-6px 0 0">
- <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.0</p>
+ <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.1</p>
  <p style="font-size:20px;font-weight:600;margin-top:8px">Merge. Age. Discover.</p>
- <p class="cent" style="font-size:15px;margin-top:8px">Drop the family into the jar, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock all 20 family portraits, and laugh at life along the way.</p>
+ <p class="cent" style="font-size:15px;margin-top:8px">Send the family up into the house, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock all 20 family portraits, and laugh at life along the way.</p>
  <div id="credits"></div>
  <hr>
  <div class="credit"><h4>Your story so far</h4><p id="aboutStats"></p></div>
@@ -164,10 +169,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
  <button class="btn" id="bAboutClose" style="margin-top:12px">Close</button></div></div>
 
 <div id="help" class="sheet"><div class="panel stack"><h2>How to play</h2>
- <p class="cent">👆 Slide your finger to aim, let go to drop.</p>
+ <p class="cent">👆 Slide your finger to aim, let go and they float up.</p>
  <p class="cent">👶 + 👶 = 🧒 Two of the same age merge and grow up.</p>
  <p class="cent">🎯 Reach the level's score to clear it. Every 5 levels unlocks a family portrait.</p>
- <p class="cent">🏠 Don't let the house get crowded past the red line!</p>
+ <p class="cent">🏠 Don't let the house get crowded down past the red line!</p>
  <p class="cent">🪙 Spend coins at the bottom to send someone off to school, work or kumusha, or to make them grow up fast. Tap a power-up, then tap the person.</p>
  <button class="btn" id="bHelpOk">Let's grow!</button></div></div>
 
