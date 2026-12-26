@@ -24,7 +24,7 @@ const RADII = [15, 20, 26, 32, 38, 45, 52, 60, 68, 77, 86];
 const RING = ['#ffd6e7', '#ffd23f', '#ff8a3d', '#3ccf7a', '#2fb6ff', '#8a5cff', '#ff3fa4', '#1fc7b6', '#f0a020', '#9aa7c7', '#ffffff'];
 const PTS = s => s * (s + 1) / 2;            // points for growing into stage s
 const DROP_W = [36, 28, 20, 11, 5];
-const target = n => Math.round((240 + 14 * n + 0.06 * n * n) / 10) * 10;
+const need = n => Math.round((240 + Math.min(n, 60) * 6) / 10) * 10;   // points to add in level n, on top of the running score
 const POWERS = [
   { id: 'school', ico: '🎒', name: 'Boarding school', cost: 12, ok: s => s === 2 || s === 3, who: 'a kid or preteen', line: ["Bye Dad! I'll write!", "Bye Mum! I'll write!"] },
   { id: 'college', ico: '🎓', name: 'Off to college', cost: 18, ok: s => s === 4 || s === 5, who: 'a teen or young adult', line: ['Finally, freedom!', 'Finally, freedom!'] },
@@ -114,7 +114,7 @@ function toMenu() {
 $('sHis').onclick = () => startStory('m');
 $('sHer').onclick = () => startStory('f');
 function startStory(g) {
-  if (SAVE[g].level > 100) { confirmBox('Story complete!', 'You grew the whole family. Start this story again from level 1? Your portraits stay unlocked.', () => { SAVE[g].level = 1; persist(); startLevel(g); }); return; }
+  if (SAVE[g].level > 100) { confirmBox('Story complete!', 'You grew the whole family. Start this story again from level 1? Your portraits stay unlocked.', () => { SAVE[g].level = 1; SAVE[g].run = null; persist(); startLevel(g); }); return; }
   startLevel(g);
   if (!SAVE.helped) { SAVE.helped = true; persist(); openHelp(); }
 }
@@ -129,7 +129,7 @@ syncToggles();
 $('bSet').onclick = () => sheet('settings'); $('bSet2').onclick = () => sheet('settings');
 $('bSetClose').onclick = () => sheet('settings', false);
 $('bReset').onclick = () => confirmBox('Reset all progress?', 'Both stories go back to level 1, coins reset and all portraits lock again.', () => {
-  SAVE.m = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.f = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.portraits = {}; persist(); toast('Progress reset'); if (!G) toMenu(); });
+  SAVE.m = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.f = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.portraits = {}; persist(); toast('Progress reset'); ['settings', 'pause'].forEach(s => sheet(s, false)); toMenu(); });
 const CREDITS = [
   ['Created by', 'Last Dulani'], ['Original concept & creative direction', 'Last Dulani'], ['Game design', 'Last Dulani'],
   ['Character design & face generation', 'ChatGPT by OpenAI'], ['Family portrait concepts & creative direction', 'Last Dulani'],
@@ -164,18 +164,32 @@ function layout() {
 }
 addEventListener('resize', () => { if (G) { layout(); buildWalls(); } });
 
-function startLevel(g) {
+// The family carries over: SAVE[g].run holds the board and running score, plus a snapshot from the start of the level.
+const snap = () => Composite.allBodies(G.engine.world).filter(b => b.label === 'p' && !b.merging).map(b => [b.stage, Math.round(b.position.x * 10) / 10, Math.round(b.position.y * 10) / 10, Math.round(b.angle * 100) / 100]);
+function saveRun() { // mid-level: remember exactly where we are
+  if (!G || G.done) return; const S = SAVE[G.g]; S.coins = G.coins; S.best = Math.max(S.best, G.score);
+  Object.assign(S.run, { now: snap(), score: G.score, uses: G.uses, max: G.maxStage, cur: G.cur, next: G.next }); persist();
+}
+function newRun(level, base, board, coins) { return { level, base, coins0: coins, start: board, now: board, score: base, uses: {}, max: board.reduce((m, b) => Math.max(m, b[0]), 0) }; }
+function startLevel(g, mode) { // mode: undefined = carry on, 'restart' = level's starting board, 'fresh' = empty house
+
   show('game'); music('game'); ['done', 'over', 'pause', 'portrait'].forEach(s => sheet(s, false));
   renderPowers(); layout();   // power-ups first, so the canvas is measured at its final height
-  const level = SAVE[g].level;
-  G = { g, level, target: target(level), score: 0, coins: SAVE[g].coins, uses: {}, maxStage: 0, power: null, acc: 0, won: false,
-    engine: Engine.create({ gravity: { y: -LIFT } }), walls: [], next: pickDrop(), cur: pickDrop(), aimX: LW / 2, cd: 0, fx: [], texts: [],
+  const S = SAVE[g], level = S.level;
+  if (!S.run || S.run.level !== level) S.run = newRun(level, 0, [], S.coins);
+  else if (mode === 'restart') { S.coins = S.run.coins0; S.run = newRun(level, S.run.base, S.run.start, S.coins); }
+  else if (mode === 'fresh') S.run = newRun(level, S.run.base, [], S.coins);
+  const R = S.run;
+  G = { g, level, base: R.base, target: R.base + need(level), score: R.score, coins: S.coins, uses: { ...R.uses }, maxStage: R.max, power: null, acc: 0, won: false,
+    engine: Engine.create({ gravity: { y: -LIFT } }), walls: [], next: R.next ?? pickDrop(), cur: R.cur ?? pickDrop(), aimX: LW / 2, cd: 0, fx: [], texts: [],
     over: 0, done: false, paused: false, t: 0, warnT: 0, legend: false };
   G.engine.positionIterations = 8; G.engine.velocityIterations = 6;
   buildWalls();
+  for (const [s, x, y, a] of R.now) { const b = addPerson(s, x, Math.min(y, J.bot - RADII[s])); Body.setAngle(b, a); }
+  persist();
   Events.on(G.engine, 'collisionStart', onCollide); Events.on(G.engine, 'collisionActive', onCollide);
   showNext(); hud();
-  tip(`Level ${level}: reach ${G.target} points`, 1800);
+  tip(`Level ${level}: grow your score to ${G.target}`, 1800);
 }
 function buildWalls() {
   const E = G.engine; G.walls.forEach(w => Composite.remove(E.world, w));
@@ -221,7 +235,7 @@ let tipT; function tip(t, ms = 1600) { const el = $('tip'); el.textContent = t; 
 function hud() {
   if (!G) return;
   $('lvTxt').innerHTML = `Level ${G.level} <em>${G.score} / ${G.target}</em>`;
-  $('lvBar').style.width = Math.min(100, G.score / G.target * 100) + '%';
+  $('lvBar').style.width = Math.min(100, (G.score - G.base) / (G.target - G.base) * 100) + '%';
   $('coinTxt').textContent = G.coins;
   document.querySelectorAll('.pu').forEach(el => { const P = POWERS.find(p => p.id === el.dataset.id), c = costOf(P);
     el.querySelector('small').textContent = c; el.classList.toggle('poor', G.coins < c); el.classList.toggle('sel', G.power === P.id); });
@@ -268,28 +282,31 @@ function drop() {
   if (G.cd > 0 || G.paused || G.done) return;
   const r = RADII[G.cur], x = Math.max(J.l + r + 1, Math.min(J.r - r - 1, G.aimX));
   addPerson(G.cur, x, J.aimY, -LAUNCH); G.maxStage = Math.max(G.maxStage, G.cur); SFX.drop(); haptic(8);
-  G.cur = G.next; G.next = pickDrop(); G.cd = .32; showNext();
+  G.cur = G.next; G.next = pickDrop(); G.cd = .32; showNext(); saveRun();
 }
 
 // pause / end
 $('bPause').onclick = () => { if (!G || G.done) return; G.paused = true; sheet('pause'); };
 $('bResume').onclick = () => { sheet('pause', false); G.paused = false; };
-$('bRestart').onclick = () => { sheet('pause', false); startLevel(G.g); };
-$('bQuit').onclick = () => { sheet('pause', false); toMenu(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.done && !G.paused) { G.paused = true; sheet('pause'); } if (document.hidden && A.ctx) A.ctx.suspend(); else if (A.ctx) A.ctx.resume(); });
+$('bRestart').onclick = () => { sheet('pause', false); startLevel(G.g, 'restart'); };
+$('bQuit').onclick = () => { sheet('pause', false); saveRun(); toMenu(); };
+addEventListener('pagehide', saveRun);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); if (document.hidden && G && !G.done && !G.paused) { G.paused = true; sheet('pause'); } if (document.hidden && A.ctx) A.ctx.suspend(); else if (A.ctx) A.ctx.resume(); });
 
 function levelDone() {
   G.done = G.won = true; SFX.win(); haptic(50); tip('🎉 Level complete!', 2000);
   const S = SAVE[G.g], bonus = 10 + Math.floor(G.level / 2);
-  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1; persist();
+  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1;
+  const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); persist(); };
+  bank();
   for (let i = 0; i < 4; i++) setTimeout(() => G && burst(60 + Math.random() * 270, 150 + Math.random() * 200, RING[(Math.random() * 11) | 0], 30), i * 180);
   const portraitIdx = lv % 5 === 0 ? (lv === 100 ? 0 : lv / 5) : -1;
   const run = G;
   setTimeout(() => {
     if (G !== run) return;
-    S.coins = G.coins; S.best = Math.max(S.best, G.score); persist();
+    bank(); G.paused = true;   // freeze the board exactly as it carries over
     $('doneT').textContent = lv === 100 ? 'You grew the whole family!' : `Level ${lv} complete!`;
-    $('doneP').innerHTML = `Score ${G.score} · +${bonus} coins<br>${portraitIdx >= 0 ? '🖼️ You unlocked a family portrait!' : `Next portrait at level ${Math.ceil((lv + 1) / 5) * 5}`}`;
+    $('doneP').innerHTML = `Score ${G.score} · +${bonus} coins<br>${portraitIdx >= 0 ? '🖼️ You unlocked a family portrait!' : `Next portrait at level ${Math.ceil((lv + 1) / 5) * 5}`}${lv === 100 ? '' : '<br>Your family stays on the board!'}`;
     $('bNext').textContent = lv === 100 ? 'See the finale' : portraitIdx >= 0 ? 'See your portrait' : 'Next level';
     sheet('done');
     $('bNext').onclick = () => {
@@ -304,11 +321,11 @@ function levelDone() {
 }
 function finale() { toMenu(); toast('🎉 The end… for now! Thank you for playing Grow Up!', 4500); }
 function gameOver() {
-  G.done = true; SFX.lose(); haptic(80); SAVE[G.g].coins = G.coins; SAVE[G.g].best = Math.max(SAVE[G.g].best, G.score); persist();
-  $('overP').innerHTML = `You scored ${G.score} of ${G.target}.<br>Your coins are kept. Try sending someone to college sooner! 🎓`;
+  G.done = true; SFX.lose(); haptic(80); const S = SAVE[G.g]; S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = newRun(G.level, G.base, [], G.coins); persist();
+  $('overP').innerHTML = `You reached ${G.score} of ${G.target}.<br>Level ${G.level} starts again with an empty house${G.base ? ` and your ${G.base} points` : ''}. Your coins are kept. Try sending someone to college sooner! 🎓`;
   setTimeout(() => sheet('over'), 600);
 }
-$('bRetry').onclick = () => { sheet('over', false); startLevel(G.g); };
+$('bRetry').onclick = () => { sheet('over', false); startLevel(G.g, 'fresh'); };
 $('bOverMenu').onclick = () => { sheet('over', false); toMenu(); };
 
 // ---------- portraits ----------
