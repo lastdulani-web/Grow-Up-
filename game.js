@@ -39,6 +39,10 @@ const POWERS = [
 const SET = Object.assign({ music: true, sfx: true, vib: true }, store.get('gu_set', {}));
 const SAVE = Object.assign({ m: { level: 1, coins: 20, best: 0, sekuru: 0 }, f: { level: 1, coins: 20, best: 0, sekuru: 0 }, portraits: {}, helped: false }, store.get('gu_save', {}));
 const persist = () => store.set('gu_save', SAVE);
+const portraitAt = lv => lv % 5 ? -1 : lv === 100 ? 0 : lv / 5;   // which portrait a level unlocks, or -1
+// Give back any portrait already earned but never saved (the app was closed before it was shown).
+for (const g of 'mf') for (let lv = 5; lv < SAVE[g].level; lv += 5) if (!SAVE.portraits[portraitAt(lv)]) SAVE.portraits[portraitAt(lv)] = { face: g + Math.max(1, (SAVE[g].run && SAVE[g].run.max) || 7) };
+persist();
 
 // ---------- images ----------
 const FACE = {};
@@ -305,11 +309,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 function levelDone() {
   G.done = G.won = true; SFX.win(); haptic(50); tip('🎉 Level complete!', 2000);
   const S = SAVE[G.g], bonus = 10 + Math.floor(G.level / 2);
-  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1; if (lv % 5 === 0) loadArt(lv === 100 ? 0 : lv / 5);
-  const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); persist(); };
+  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level, portraitIdx = portraitAt(lv); S.level = lv + 1; if (portraitIdx >= 0) loadArt(portraitIdx);
+  const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); if (portraitIdx >= 0) SAVE.portraits[portraitIdx] = { face: G.g + Math.max(1, G.maxStage) }; persist(); };
   bank();
   for (let i = 0; i < 4; i++) setTimeout(() => G && burst(60 + Math.random() * 270, 150 + Math.random() * 200, RING[(Math.random() * 11) | 0], 30), i * 180);
-  const portraitIdx = lv % 5 === 0 ? (lv === 100 ? 0 : lv / 5) : -1;
   const run = G;
   setTimeout(() => {
     if (G !== run) return;
@@ -321,11 +324,10 @@ function levelDone() {
     $('bNext').onclick = () => {
       sheet('done', false);
       if (portraitIdx >= 0) {
-        const face = G.g + Math.max(1, G.maxStage); SAVE.portraits[portraitIdx] = { face }; persist();
         openPortrait(portraitIdx, true, () => lv === 100 ? finale() : startLevel(G.g));
       } else startLevel(G.g);
     };
-    $('bDoneMenu').onclick = () => { sheet('done', false); if (portraitIdx >= 0) { SAVE.portraits[portraitIdx] = { face: G.g + Math.max(1, G.maxStage) }; persist(); } toMenu(); };
+    $('bDoneMenu').onclick = () => { sheet('done', false); toMenu(); };
   }, 2200);
 }
 function finale() { toMenu(); toast('🎉 The end… for now! Thank you for playing Grow Up!', 4500); }
@@ -343,6 +345,7 @@ async function openPortrait(i, isNew, after) {
   const url = await drawPortrait(i, rec.face, stageName(+rec.face.slice(1), rec.face[0]), FACE); $('pImg').src = url;
   $('pNew').textContent = isNew ? '✨ New portrait unlocked ✨' : `Portrait ${String(i + 1).padStart(2, '0')}`;
   $('pT').textContent = P.title; $('pC').textContent = P.cat; $('pCh').textContent = P.charm;
+  if (!(await loadArt(i))) toast('This picture could not load. Go online and open it again.', 4000);
   sheet('portrait'); $('bPortOk').onclick = () => { sheet('portrait', false); if (after) after(); };
 }
 $('bGal').onclick = () => {
