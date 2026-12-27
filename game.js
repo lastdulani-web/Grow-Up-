@@ -279,7 +279,7 @@ function usePower(px, py) {
     Composite.remove(G.engine.world, hit); G.fx.push({ kind: 'leave', x: hit.position.x, y: hit.position.y, stage: hit.stage, ico: P.ico, t: 1.6, a: hit.angle });
     SFX.whoosh(); say(hit.position.x, hit.position.y - hit.circleRadius, line, '#ffd23f');
   }
-  haptic(20); hud(); return true;
+  haptic(20); hud(); saveRun(); return true;
 }
 
 // input
@@ -370,6 +370,7 @@ for (const [id, btn] of [['pause', 'bResume'], ['settings', 'bSetClose'], ['abou
 // ---------- loop & draw ----------
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);   // book the next frame first, so one bad frame can never freeze the game
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (G && !G.paused) {
     G.t += dt; G.cd = Math.max(0, G.cd - dt);
@@ -388,9 +389,9 @@ function frame(now) {
     for (const t of G.texts) { t.t -= dt; t.y -= 18 * dt; } G.texts = G.texts.filter(t => t.t > 0);
   }
   if (G) draw();
-  requestAnimationFrame(frame);
 }
 function face(stage, x, y, r, ang = 0, alpha = 1) {
+  if (r < 5) return;   // too small to see, and canvas throws on a negative radius
   cx.save(); cx.globalAlpha = alpha; cx.translate(x, y); cx.rotate(ang);
   cx.fillStyle = RING[stage]; cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.fill();
   cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(0, 0, r - 3, 0, 6.283); cx.fill();
