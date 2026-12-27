@@ -91,7 +91,15 @@ function haptic(ms = 12) {
 }
 
 // ---------- screens ----------
-const show = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id));
+const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); document.documentElement.style.background = document.body.style.background = id === 'splash' ? '#000' : '#1c0b38'; };
+// Installed iPhone apps report a screen that is short by the status bar's height, leaving a black strip below. Use the real height.
+function fitScreen() {
+  const gap = screen.height - innerHeight, short = navigator.standalone === true && innerHeight > innerWidth && gap > 0 && gap < 80;
+  const h = short ? screen.height + 'px' : '', st = document.documentElement.style;
+  if (st.getPropertyValue('--full') === h) return;
+  if (h) st.setProperty('--full', h); else st.removeProperty('--full');
+  if (G) { layout(); buildWalls(); }
+}
 const sheet = (id, on = true) => $(id).classList.toggle('on', on);
 let toastT; function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function confirmBox(title, text, yes) { $('cfT').textContent = title; $('cfP').textContent = text; sheet('confirm'); $('cfYes').onclick = () => { sheet('confirm', false); yes(); }; $('cfNo').onclick = () => sheet('confirm', false); }
@@ -132,11 +140,11 @@ $('bReset').onclick = () => confirmBox('Reset all progress?', 'Both stories go b
   SAVE.m = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.f = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.portraits = {}; persist(); toast('Progress reset'); ['settings', 'pause'].forEach(s => sheet(s, false)); toMenu(); });
 const CREDITS = [
   ['Created by', 'Last Dulani'], ['Original concept & creative direction', 'Last Dulani'], ['Game design', 'Last Dulani'],
-  ['Character design & face generation', 'ChatGPT by OpenAI'], ['Family portrait concepts & creative direction', 'Last Dulani'],
+  ['Character design & face generation', 'ChatGPT by OpenAI'], ['Family portrait concepts & creative direction', 'Last Dulani'], ['Family portrait artwork', 'Gemini by Google'],
   ['Game title & concept development support', 'Claude by Anthropic'], ['Game logo & visual identity', 'Microsoft Copilot<br><small>Creative direction: Last Dulani</small>'],
   ['Menu music', 'Silviu on the street<br><small>Artist on Pixabay</small>'], ['Gameplay music', 'Nikita Kondrashev<br><small>Artist on Pixabay</small>'],
   ['Programming & implementation', 'Claude by Anthropic'],
-  ['AI creative collaborators', 'ChatGPT by OpenAI<br><small>Character face generation and artwork assistance</small><br>Claude by Anthropic<br><small>Game naming, game design and concept support</small><br>Microsoft Copilot by Microsoft<br><small>Logo and visual identity assistance</small>']
+  ['AI creative collaborators', 'ChatGPT by OpenAI<br><small>Character face generation and artwork assistance</small><br>Gemini by Google<br><small>Family portrait artwork</small><br>Claude by Anthropic<br><small>Game naming, game design and concept support</small><br>Microsoft Copilot by Microsoft<br><small>Logo and visual identity assistance</small>']
 ];
 $('credits').innerHTML = CREDITS.map(([h, p]) => `<div class="credit"><h4>${h}</h4><p>${p}</p></div>`).join('');
 $('bAbout').onclick = () => {
@@ -162,7 +170,8 @@ function layout() {
   SC = w / LW; LH = h / SC;
   J.top = 8; J.bot = LH - 88; J.line = J.bot - 22; J.aimY = LH - 43;
 }
-addEventListener('resize', () => { if (G) { layout(); buildWalls(); } });
+fitScreen(); addEventListener('pageshow', fitScreen); setTimeout(fitScreen, 400);
+addEventListener('resize', () => { fitScreen(); if (G) { layout(); buildWalls(); } });
 
 // The family carries over: SAVE[g].run holds the board and running score, plus a snapshot from the start of the level.
 const snap = () => Composite.allBodies(G.engine.world).filter(b => b.label === 'p' && !b.merging).map(b => [b.stage, Math.round(b.position.x * 10) / 10, Math.round(b.position.y * 10) / 10, Math.round(b.angle * 100) / 100]);
@@ -296,7 +305,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 function levelDone() {
   G.done = G.won = true; SFX.win(); haptic(50); tip('🎉 Level complete!', 2000);
   const S = SAVE[G.g], bonus = 10 + Math.floor(G.level / 2);
-  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1;
+  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level; S.level = lv + 1; if (lv % 5 === 0) loadArt(lv === 100 ? 0 : lv / 5);
   const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); persist(); };
   bank();
   for (let i = 0; i < 4; i++) setTimeout(() => G && burst(60 + Math.random() * 270, 150 + Math.random() * 200, RING[(Math.random() * 11) | 0], 30), i * 180);
@@ -329,9 +338,9 @@ $('bRetry').onclick = () => { sheet('over', false); startLevel(G.g, 'fresh'); };
 $('bOverMenu').onclick = () => { sheet('over', false); toMenu(); };
 
 // ---------- portraits ----------
-function openPortrait(i, isNew, after) {
+async function openPortrait(i, isNew, after) {
   const P = PORTRAITS[i], rec = SAVE.portraits[i] || { face: 'm7' };
-  $('pImg').src = drawPortrait(i, rec.face, FACE);
+  const url = await drawPortrait(i, rec.face, stageName(+rec.face.slice(1), rec.face[0]), FACE); $('pImg').src = url;
   $('pNew').textContent = isNew ? '✨ New portrait unlocked ✨' : `Portrait ${String(i + 1).padStart(2, '0')}`;
   $('pT').textContent = P.title; $('pC').textContent = P.cat; $('pCh').textContent = P.charm;
   sheet('portrait'); $('bPortOk').onclick = () => { sheet('portrait', false); if (after) after(); };
@@ -341,7 +350,7 @@ $('bGal').onclick = () => {
   $('galG').innerHTML = PORTRAITS.map((P, i) => { const lv = i === 0 ? 100 : i * 5, got = SAVE.portraits[i];
     return `<button class="gcard" data-i="${i}" ${got ? '' : 'disabled'}><div class="ph" data-ph="${i}">${got ? '' : '🔒'}</div><p>${String(i + 1).padStart(2, '0')}. ${got ? P.title : 'Locked'}<small>${got ? P.cat : 'Reach level ' + lv}</small></p></button>`; }).join('');
   sheet('gallery');
-  requestAnimationFrame(() => document.querySelectorAll('[data-ph]').forEach(el => { const i = +el.dataset.ph; if (SAVE.portraits[i]) el.style.backgroundImage = `url(${drawPortrait(i, SAVE.portraits[i].face, FACE, 220)})`; }));
+  document.querySelectorAll('[data-ph]').forEach(el => { const i = +el.dataset.ph; if (SAVE.portraits[i]) el.style.backgroundImage = `url(${artSrc(i)})`; });
   document.querySelectorAll('.gcard').forEach(b => b.onclick = () => { if (!b.disabled) { sheet('gallery', false); openPortrait(+b.dataset.i, false, () => $('bGal').onclick()); } });
 };
 $('bGalClose').onclick = () => sheet('gallery', false);

@@ -20,14 +20,14 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;background:#000;color:var(--ink);font-family:'Fredoka',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.scr{position:fixed;inset:0;display:none;flex-direction:column}
+.scr{position:fixed;inset:0;bottom:auto;height:var(--full,100%);display:none;flex-direction:column}
 .scr.on{display:flex}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 .btn{display:block;width:100%;padding:15px 18px;border-radius:18px;background:var(--yel);color:#3b1a00;font-weight:700;font-size:19px;box-shadow:0 5px 0 #c98f00}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c98f00}
 .btn.alt{background:var(--card);color:#fff;box-shadow:0 5px 0 #200c45}
 .btn.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #a3125f}
-.sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,3,25,.72);z-index:20;padding:calc(var(--sat) + 56px) 32px calc(var(--sab) + 56px);cursor:pointer}
+.sheet{position:fixed;inset:0;bottom:auto;height:var(--full,100%);display:none;align-items:center;justify-content:center;background:rgba(10,3,25,.72);z-index:20;padding:calc(var(--sat) + 56px) 32px calc(var(--sab) + 56px);cursor:pointer}
 .sheet.on{display:flex}
 .box{position:relative;width:100%;max-width:380px;max-height:100%;display:flex;cursor:auto}
 .x{position:absolute;top:-16px;right:-14px;width:46px;height:46px;border-radius:50%;background:var(--pink);color:#fff;font-size:20px;font-weight:700;line-height:1;border:3px solid #fff;z-index:2}
@@ -131,7 +131,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #about hr{border:0;border-top:2px dashed #5b33a8;margin:18px 0 4px}
 .galg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .gcard{background:var(--card);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
-.gcard .ph{aspect-ratio:4/5;background:#170830 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:30px}
+.gcard .ph{aspect-ratio:836/896;background:#170830 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:30px}
 .gcard p{padding:7px 9px 9px;font-size:13px;line-height:1.25}
 .gcard p small{display:block;color:var(--soft);font-size:11px}
 #portrait .panel{padding:16px}
@@ -157,7 +157,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 <div id="about" class="sheet"><div class="panel">
  <img src="assets/logo.webp" alt="Grow Up!" style="width:100%;margin:-6px 0 0">
- <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.2</p>
+ <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.3</p>
  <p style="font-size:20px;font-weight:600;margin-top:8px">Merge. Age. Discover.</p>
  <p class="cent" style="font-size:15px;margin-top:8px">Send the family up into the house, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock all 20 family portraits, and laugh at life along the way.</p>
  <div id="credits"></div>
