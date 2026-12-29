@@ -37,11 +37,12 @@ const POWERS = [
 
 // ---------- settings & save ----------
 const SET = Object.assign({ music: true, sfx: true, vib: true }, store.get('gu_set', {}));
-const SAVE = Object.assign({ m: { level: 1, coins: 20, best: 0, sekuru: 0 }, f: { level: 1, coins: 20, best: 0, sekuru: 0 }, portraits: {}, helped: false }, store.get('gu_save', {}));
+const SAVE = Object.assign({ m: { level: 1, coins: 20, best: 0, sekuru: 0 }, f: { level: 1, coins: 20, best: 0, sekuru: 0 }, helped: false }, store.get('gu_save', {}));
 const persist = () => store.set('gu_save', SAVE);
-const portraitAt = lv => lv % 5 ? -1 : lv === 100 ? 0 : lv / 5;   // which portrait a level unlocks, or -1
-// Give back any portrait already earned but never saved (the app was closed before it was shown).
-for (const g of 'mf') for (let lv = 5; lv < SAVE[g].level; lv += 5) if (!SAVE.portraits[portraitAt(lv)]) SAVE.portraits[portraitAt(lv)] = { face: g + Math.max(1, (SAVE[g].run && SAVE[g].run.max) || 7) };
+// Backgrounds: `open` = how many are unlocked (one per 5 levels), `use` = the one on show (0 = the purple house).
+delete SAVE.portraits;
+const earned = Math.min(20, Math.floor((Math.max(SAVE.m.level, SAVE.f.level) - 1) / 5));
+if (!SAVE.bg) SAVE.bg = { open: earned, use: earned }; else SAVE.bg.open = Math.max(SAVE.bg.open, earned);
 persist();
 
 // ---------- images ----------
@@ -102,7 +103,7 @@ function fitScreen() {
   const h = short ? screen.height + 'px' : '', st = document.documentElement.style;
   if (st.getPropertyValue('--full') === h) return;
   if (h) st.setProperty('--full', h); else st.removeProperty('--full');
-  if (G) { layout(); buildWalls(); }
+  if (G) { layout(); buildWalls(); paintBg(); }
 }
 const sheet = (id, on = true) => $(id).classList.toggle('on', on);
 let toastT; function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
@@ -126,7 +127,7 @@ function toMenu() {
 $('sHis').onclick = () => startStory('m');
 $('sHer').onclick = () => startStory('f');
 function startStory(g) {
-  if (SAVE[g].level > 100) { confirmBox('Story complete!', 'You grew the whole family. Start this story again from level 1? Your portraits stay unlocked.', () => { SAVE[g].level = 1; SAVE[g].run = null; persist(); startLevel(g); }); return; }
+  if (SAVE[g].level > 100) { confirmBox('Story complete!', 'You grew the whole family. Start this story again from level 1? Your backgrounds stay unlocked.', () => { SAVE[g].level = 1; SAVE[g].run = null; persist(); startLevel(g); }); return; }
   startLevel(g);
   if (!SAVE.helped) { SAVE.helped = true; persist(); openHelp(); }
 }
@@ -140,21 +141,20 @@ $('tMusic').onclick = () => setSet('music'); $('tSfx').onclick = () => setSet('s
 syncToggles();
 $('bSet').onclick = () => sheet('settings'); $('bSet2').onclick = () => sheet('settings');
 $('bSetClose').onclick = () => sheet('settings', false);
-$('bReset').onclick = () => confirmBox('Reset all progress?', 'Both stories go back to level 1, coins reset and all portraits lock again.', () => {
-  SAVE.m = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.f = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.portraits = {}; persist(); toast('Progress reset'); ['settings', 'pause'].forEach(s => sheet(s, false)); toMenu(); });
+$('bReset').onclick = () => confirmBox('Reset all progress?', 'Both stories go back to level 1, coins reset and all backgrounds lock again.', () => {
+  SAVE.m = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.f = { level: 1, coins: 20, best: 0, sekuru: 0 }; SAVE.bg = { open: 0, use: 0 }; persist(); toast('Progress reset'); ['settings', 'pause'].forEach(s => sheet(s, false)); toMenu(); });
 const CREDITS = [
   ['Created by', 'Last Dulani'], ['Original concept & creative direction', 'Last Dulani'], ['Game design', 'Last Dulani'],
-  ['Character design & face generation', 'ChatGPT by OpenAI'], ['Family portrait concepts & creative direction', 'Last Dulani'], ['Family portrait artwork', 'Gemini by Google'],
+  ['Character design & face generation', 'ChatGPT by OpenAI'], ['Background scenes', 'Claude by Anthropic<br><small>Reward concept: Last Dulani</small>'],
   ['Game title & concept development support', 'Claude by Anthropic'], ['Game logo & visual identity', 'Microsoft Copilot<br><small>Creative direction: Last Dulani</small>'],
   ['Menu music', 'Silviu on the street<br><small>Artist on Pixabay</small>'], ['Gameplay music', 'Nikita Kondrashev<br><small>Artist on Pixabay</small>'],
   ['Programming & implementation', 'Claude by Anthropic'],
-  ['AI creative collaborators', 'ChatGPT by OpenAI<br><small>Character face generation and artwork assistance</small><br>Gemini by Google<br><small>Family portrait artwork</small><br>Claude by Anthropic<br><small>Game naming, game design and concept support</small><br>Microsoft Copilot by Microsoft<br><small>Logo and visual identity assistance</small>']
+  ['AI creative collaborators', 'ChatGPT by OpenAI<br><small>Character face generation and artwork assistance</small><br>Claude by Anthropic<br><small>Game naming, game design, background scenes and concept support</small><br>Microsoft Copilot by Microsoft<br><small>Logo and visual identity assistance</small>']
 ];
 $('credits').innerHTML = CREDITS.map(([h, p]) => `<div class="credit"><h4>${h}</h4><p>${p}</p></div>`).join('');
 $('bAbout').onclick = () => {
   $('about').querySelector('.panel').scrollTop = 0;
-  const n = Object.keys(SAVE.portraits).length;
-  $('aboutStats').innerHTML = `His story: level ${Math.min(100, SAVE.m.level)} · best ${SAVE.m.best}<br>Her story: level ${Math.min(100, SAVE.f.level)} · best ${SAVE.f.best}<br>Portraits: ${n} of 20<br>Elders grown: ${SAVE.m.sekuru + SAVE.f.sekuru}`;
+  $('aboutStats').innerHTML = `His story: level ${Math.min(100, SAVE.m.level)} · best ${SAVE.m.best}<br>Her story: level ${Math.min(100, SAVE.f.level)} · best ${SAVE.f.best}<br>Backgrounds: ${SAVE.bg.open} of 20<br>Elders grown: ${SAVE.m.sekuru + SAVE.f.sekuru}`;
   sheet('about'); };
 $('bAboutClose').onclick = () => sheet('about', false);
 function openHelp() { sheet('help'); if (G) G.paused = true; }
@@ -175,7 +175,7 @@ function layout() {
   J.top = 8; J.bot = LH - 88; J.line = J.bot - 22; J.aimY = LH - 43;
 }
 fitScreen(); addEventListener('pageshow', fitScreen); setTimeout(fitScreen, 400);
-addEventListener('resize', () => { fitScreen(); if (G) { layout(); buildWalls(); } });
+addEventListener('resize', () => { fitScreen(); if (G) { layout(); buildWalls(); paintBg(); } });
 
 // The family carries over: SAVE[g].run holds the board and running score, plus a snapshot from the start of the level.
 const snap = () => Composite.allBodies(G.engine.world).filter(b => b.label === 'p' && !b.merging).map(b => [b.stage, Math.round(b.position.x * 10) / 10, Math.round(b.position.y * 10) / 10, Math.round(b.angle * 100) / 100]);
@@ -186,8 +186,8 @@ function saveRun() { // mid-level: remember exactly where we are
 function newRun(level, base, board, coins) { return { level, base, coins0: coins, start: board, now: board, score: base, uses: {}, max: board.reduce((m, b) => Math.max(m, b[0]), 0) }; }
 function startLevel(g, mode) { // mode: undefined = carry on, 'restart' = level's starting board, 'fresh' = empty house
 
-  show('game'); music('game'); ['done', 'over', 'pause', 'portrait'].forEach(s => sheet(s, false));
-  renderPowers(); layout();   // power-ups first, so the canvas is measured at its final height
+  show('game'); music('game'); ['done', 'over', 'pause'].forEach(s => sheet(s, false));
+  renderPowers(); paintBg(); layout();   // power-ups first, so the canvas is measured at its final height
   const S = SAVE[g], level = S.level;
   if (!S.run || S.run.level !== level) S.run = newRun(level, 0, [], S.coins);
   else if (mode === 'restart') { S.coins = S.run.coins0; S.run = newRun(level, S.run.base, S.run.start, S.coins); }
@@ -309,8 +309,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 function levelDone() {
   G.done = G.won = true; SFX.win(); haptic(50); tip('🎉 Level complete!', 2000);
   const S = SAVE[G.g], bonus = 10 + Math.floor(G.level / 2);
-  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level, portraitIdx = portraitAt(lv); S.level = lv + 1; if (portraitIdx >= 0) loadArt(portraitIdx);
-  const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); if (portraitIdx >= 0) SAVE.portraits[portraitIdx] = { face: G.g + Math.max(1, G.maxStage) }; persist(); };
+  G.coins += bonus; S.coins = G.coins; S.best = Math.max(S.best, G.score); const lv = G.level, place = lv % 5 === 0 && lv / 5 > SAVE.bg.open ? lv / 5 : 0; S.level = lv + 1; if (place) SAVE.bg = { open: place, use: place };
+  const bank = () => { S.coins = G.coins; S.best = Math.max(S.best, G.score); S.run = Object.assign(newRun(lv + 1, G.score, snap(), G.coins), { cur: G.cur, next: G.next }); persist(); };
   bank();
   for (let i = 0; i < 4; i++) setTimeout(() => G && burst(60 + Math.random() * 270, 150 + Math.random() * 200, RING[(Math.random() * 11) | 0], 30), i * 180);
   const run = G;
@@ -318,14 +318,13 @@ function levelDone() {
     if (G !== run) return;
     bank(); G.paused = true;   // freeze the board exactly as it carries over
     $('doneT').textContent = lv === 100 ? 'You grew the whole family!' : `Level ${lv} complete!`;
-    $('doneP').innerHTML = `Score ${G.score} · +${bonus} coins<br>${portraitIdx >= 0 ? '🖼️ You unlocked a family portrait!' : `Next portrait at level ${Math.ceil((lv + 1) / 5) * 5}`}${lv === 100 ? '' : '<br>Your family stays on the board!'}`;
-    $('bNext').textContent = lv === 100 ? 'See the finale' : portraitIdx >= 0 ? 'See your portrait' : 'Next level';
+    $('doneP').innerHTML = `Score ${G.score} · +${bonus} coins<br>${place ? `🌍 New background: <b style="color:var(--yel)">${BACKGROUNDS.names[place]}</b>` : SAVE.bg.open < 20 ? `Next background at level ${(SAVE.bg.open + 1) * 5}` : 'All backgrounds unlocked!'}${lv === 100 ? '' : '<br>Your family stays on the board!'}`;
+    $('doneEm').style.display = place ? 'none' : ''; $('doneBg').style.display = place ? 'block' : 'none'; if (place) BACKGROUNDS.paint(place, $('doneBg'));
+    $('bNext').textContent = lv === 100 ? 'The end' : place ? 'Go there' : 'Next level';
     sheet('done');
     $('bNext').onclick = () => {
       sheet('done', false);
-      if (portraitIdx >= 0) {
-        openPortrait(portraitIdx, true, () => lv === 100 ? finale() : startLevel(G.g));
-      } else startLevel(G.g);
+      if (lv === 100) finale(); else startLevel(G.g);
     };
     $('bDoneMenu').onclick = () => { sheet('done', false); toMenu(); };
   }, 2200);
@@ -339,27 +338,24 @@ function gameOver() {
 $('bRetry').onclick = () => { sheet('over', false); startLevel(G.g, 'fresh'); };
 $('bOverMenu').onclick = () => { sheet('over', false); toMenu(); };
 
-// ---------- portraits ----------
-async function openPortrait(i, isNew, after) {
-  const P = PORTRAITS[i], rec = SAVE.portraits[i] || { face: 'm7' };
-  const url = await drawPortrait(i, rec.face, stageName(+rec.face.slice(1), rec.face[0]), FACE); $('pImg').src = url;
-  $('pNew').textContent = isNew ? '✨ New portrait unlocked ✨' : `Portrait ${String(i + 1).padStart(2, '0')}`;
-  $('pT').textContent = P.title; $('pC').textContent = P.cat; $('pCh').textContent = P.charm;
-  if (!(await loadArt(i))) toast('This picture could not load. Go online and open it again.', 4000);
-  sheet('portrait'); $('bPortOk').onclick = () => { sheet('portrait', false); if (after) after(); };
+// ---------- backgrounds: a new place every 5 levels ----------
+function paintBg() { // the chosen place fills the whole game screen, behind everything
+  const c = $('bg'), box = $('game'), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(box.clientWidth * d), h = Math.round(box.clientHeight * d), i = SAVE.bg.use, key = `${i}/${w}/${h}`;
+  $('game').classList.toggle('scene', i > 0); if (!w || c.dataset.key === key) return;
+  c.dataset.key = key; c.width = w; c.height = h; if (i) BACKGROUNDS.paint(i, c);
 }
-$('bGal').onclick = () => {
-  const n = Object.keys(SAVE.portraits).length; $('galN').textContent = `${n} of 20 unlocked · one every 5 levels`;
-  $('galG').innerHTML = PORTRAITS.map((P, i) => { const lv = i === 0 ? 100 : i * 5, got = SAVE.portraits[i];
-    return `<button class="gcard" data-i="${i}" ${got ? '' : 'disabled'}><div class="ph" data-ph="${i}">${got ? '' : '🔒'}</div><p>${String(i + 1).padStart(2, '0')}. ${got ? P.title : 'Locked'}<small>${got ? P.cat : 'Reach level ' + lv}</small></p></button>`; }).join('');
+function openGallery() {
+  const n = SAVE.bg.open; $('galN').textContent = n >= BACKGROUNDS.count ? 'All 20 unlocked! Tap one to use it.' : `${n} of ${BACKGROUNDS.count} unlocked. Tap one to use it.`;
+  $('galG').innerHTML = BACKGROUNDS.names.map((name, i) => `<button class="gcard${i === SAVE.bg.use ? ' use' : ''}" data-i="${i}" ${i > n ? 'disabled' : ''}>${i > n ? '<div class="ph">🔒</div>' : '<canvas class="ph" width="180" height="270"></canvas>'}<p>${i > n ? `Level ${i * 5}` : name}</p></button>`).join('');
   sheet('gallery');
-  document.querySelectorAll('[data-ph]').forEach(el => { const i = +el.dataset.ph; if (SAVE.portraits[i]) el.style.backgroundImage = `url(${artSrc(i)})`; });
-  document.querySelectorAll('.gcard').forEach(b => b.onclick = () => { if (!b.disabled) { sheet('gallery', false); openPortrait(+b.dataset.i, false, () => $('bGal').onclick()); } });
-};
+  document.querySelectorAll('.gcard').forEach(b => { const i = +b.dataset.i; if (i > n) return; if (i) BACKGROUNDS.paint(i, b.querySelector('canvas'));
+    b.onclick = () => { SAVE.bg.use = i; persist(); haptic(8); document.querySelectorAll('.gcard').forEach(o => o.classList.toggle('use', o === b)); toast(`${BACKGROUNDS.names[i]} is your background`); }; });
+}
+$('bGal').onclick = openGallery;
 $('bGalClose').onclick = () => sheet('gallery', false);
 
 // ---------- closing windows: X in the corner, or tap outside ----------
-for (const [id, btn] of [['pause', 'bResume'], ['settings', 'bSetClose'], ['about', 'bAboutClose'], ['help', 'bHelpOk'], ['portrait', 'bPortOk'], ['gallery', 'bGalClose'], ['confirm', 'cfNo']]) {
+for (const [id, btn] of [['pause', 'bResume'], ['settings', 'bSetClose'], ['about', 'bAboutClose'], ['help', 'bHelpOk'], ['gallery', 'bGalClose'], ['confirm', 'cfNo']]) {
   const sh = $(id), box = document.createElement('div'), x = document.createElement('button');
   box.className = 'box'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close');
   box.append(sh.querySelector('.panel'), x); sh.append(box);
@@ -404,15 +400,19 @@ function face(stage, x, y, r, ang = 0, alpha = 1) {
 function draw() {
   cx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); cx.clearRect(0, 0, LW, LH);
   // jar
+  if (SAVE.bg.use) { // smoked glass, so the place shows through and the faces still stand out
+    cx.fillStyle = 'rgba(20,8,45,.28)'; roundRect(J.l, J.top, J.r - J.l, J.bot - J.top, 20); cx.fill(); cx.lineWidth = 3; cx.strokeStyle = 'rgba(255,255,255,.4)'; cx.stroke();
+  } else {
   cx.fillStyle = '#2b1356'; roundRect(J.l - 6, J.top - 6, J.r - J.l + 12, J.bot - J.top + 6, 26); cx.fill();
   cx.fillStyle = '#331a66'; roundRect(J.l, J.top, J.r - J.l, J.bot - J.top, 20); cx.fill();
   cx.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 6; i++) cx.fillRect(J.l + 20 + i * 62, J.top, 24, J.bot - J.top);
+  }
   // crowd line
-  const danger = G.over > 0; cx.setLineDash([10, 8]); cx.lineWidth = 3; cx.strokeStyle = danger ? (Math.sin(G.t * 18) > 0 ? '#ff3b3b' : '#ffd23f') : 'rgba(255,90,120,.55)';
+  const danger = G.over > 0; cx.setLineDash([10, 8]); cx.lineWidth = 3; cx.strokeStyle = danger ? (Math.sin(G.t * 18) > 0 ? '#ff3b3b' : '#ffd23f') : SAVE.bg.use ? '#ff5a78' : 'rgba(255,90,120,.55)';
   cx.beginPath(); cx.moveTo(J.l + 6, J.line); cx.lineTo(J.r - 6, J.line); cx.stroke(); cx.setLineDash([]);
   // aim
   if (!G.done) { const r = RADII[G.cur], x = Math.max(J.l + r + 1, Math.min(J.r - r - 1, G.aimX));
-    cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 2; cx.setLineDash([4, 8]); cx.beginPath(); cx.moveTo(x, J.aimY - r); cx.lineTo(x, J.top); cx.stroke(); cx.setLineDash([]);
+    cx.strokeStyle = SAVE.bg.use ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.18)'; cx.lineWidth = 2; cx.setLineDash([4, 8]); cx.beginPath(); cx.moveTo(x, J.aimY - r); cx.lineTo(x, J.top); cx.stroke(); cx.setLineDash([]);
     face(G.cur, x, J.aimY, r, 0, G.cd > 0 ? .4 : 1); }
   for (const b of Composite.allBodies(G.engine.world)) if (b.label === 'p') face(b.stage, b.position.x, b.position.y, b.circleRadius, b.angle);
   for (const f of G.fx) {

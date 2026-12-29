@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Grow Up!</title>
-<meta name="claude:search" content="Grow Up!, a mobile merge puzzle game. Launch round family faces upward so they pile against the ceiling; two of the same age merge into the next life stage, from baby to toddler, teen, parent and finally grandparent. 100 score-target levels on one continuing board, a boy's and a girl's story, coin power-ups that send people to boarding school, college, a new job or back to the village, and 20 unlockable illustrated family portraits. Bright cartoon style; similar to Suika and fruit merge games, with no ads.">
+<meta name="claude:search" content="Grow Up!, a mobile merge puzzle game. Launch round family faces upward so they pile against the ceiling; two of the same age merge into the next life stage, from baby to toddler, teen, parent and finally grandparent. 100 score-target levels on one continuing board, a boy's and a girl's story, coin power-ups that send people to boarding school, college, a new job or back to the village, and 20 unlockable painted backgrounds of African places, from a kumusha sunrise to Victoria Falls. Bright cartoon style; similar to Suika and fruit merge games, with no ads.">
 <meta name="theme-color" content="#1c0b38">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,11 +13,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#1c0b38;--bg2:#2b1356;--card:#3a1d70;--ink:#fff;--soft:#d9c9ff;--yel:#ffd23f;--pink:#ff3fa4;--blue:#2fb6ff;--grn:#3ccf7a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@font-face{font-family:'Fredoka';src:url(assets/fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
 html,body{height:100%;background:#000;color:var(--ink);font-family:'Fredoka',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .scr{position:fixed;inset:0;bottom:auto;height:var(--full,100%);display:none;flex-direction:column}
@@ -81,7 +80,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
   <button class="story his" id="sHis"><div class="faces"><img src="assets/faces/m0.webp" alt=""><img src="assets/faces/m4.webp" alt=""><img src="assets/faces/m10.webp" alt=""></div><b>His story</b><span id="hisLv">Level 1</span></button>
   <button class="story her" id="sHer"><div class="faces"><img src="assets/faces/f0.webp" alt=""><img src="assets/faces/f4.webp" alt=""><img src="assets/faces/f10.webp" alt=""></div><b>Her story</b><span id="herLv">Level 1</span></button>
  </div>
- <div class="row"><button class="btn alt" id="bGal">🖼️ Portraits</button><button class="btn alt" id="bSet">⚙️ Settings</button></div>
+ <div class="row"><button class="btn alt" id="bGal" style="font-size:17px;padding-left:8px;padding-right:8px">🌍 Backgrounds</button><button class="btn alt" id="bSet">⚙️ Settings</button></div>
  <p class="orig">A ladn's Original · No ads, ever</p>
 </div>
 
@@ -97,6 +96,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #hud .coins{background:var(--card);border-radius:14px;padding:0 12px;height:44px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:18px;color:var(--yel)}
 #hud .nx{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.1;color:var(--soft)}
 #nxt{width:34px;height:34px;border-radius:50%;background:#fff9;border:3px solid #fff}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+#hud,#wrap,#pw{position:relative}
+#game.scene .lv,#game.scene .nx{background:rgba(28,11,56,.72);border-radius:14px;padding:5px 9px}
+#game.scene .nx{padding:3px 6px;color:#fff}
 #wrap{flex:1;position:relative;min-height:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #pw{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:6px 8px calc(var(--sab) + 8px)}
@@ -108,6 +111,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #tip.on{display:block}
 </style>
 <div id="game" class="scr">
+ <canvas id="bg"></canvas>
  <div id="hud"><button class="ib" id="bPause" aria-label="Pause">⏸</button>
   <div class="lv"><b id="lvTxt">Level 1 <em>0 / 50</em></b><div class="bar"><i id="lvBar"></i></div></div>
   <div class="nx">Next<img id="nxt" alt=""></div>
@@ -129,17 +133,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #about .credit p{font-size:16px;line-height:1.4}
 #about .credit p small{color:var(--soft);font-size:13px}
 #about hr{border:0;border-top:2px dashed #5b33a8;margin:18px 0 4px}
-.galg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.gcard{background:var(--card);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
-.gcard .ph{aspect-ratio:836/896;background:#170830 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:30px}
-.gcard p{padding:7px 9px 9px;font-size:13px;line-height:1.25}
-.gcard p small{display:block;color:var(--soft);font-size:11px}
-#portrait .panel{padding:16px}
-#portrait img{width:100%;border-radius:16px;display:block;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
-#portrait h3{font-size:24px;font-weight:700;color:var(--yel);text-align:center;margin:10px 0 2px}
-#portrait .cat{text-align:center;font-size:13px;letter-spacing:1px;color:var(--soft);text-transform:uppercase}
-#portrait .ch{text-align:center;font-size:16px;margin:8px 0 4px}
-#portrait .hint{text-align:center;font-size:12px;color:#9c8bc7;margin-bottom:12px}
+.galg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.gcard{background:var(--card);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border:3px solid transparent}
+.gcard.use{border-color:var(--yel)}
+.gcard .ph{width:100%;aspect-ratio:2/3;background:#331a66;display:flex;align-items:center;justify-content:center;font-size:24px}
+.gcard:disabled .ph{background:#170830}
+.gcard p{padding:5px 4px 7px;font-size:12px;line-height:1.15;min-height:38px;display:flex;align-items:center;justify-content:center;text-align:center}
+#doneBg{display:none;width:150px;height:225px;border-radius:18px;border:4px solid var(--yel);margin:0 auto}
 #toast{position:fixed;left:50%;bottom:calc(var(--sab) + 110px);transform:translateX(-50%);background:#0d0420;border:2px solid var(--yel);color:#fff;border-radius:16px;padding:10px 16px;font-size:16px;font-weight:500;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 </style>
@@ -157,9 +157,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 <div id="about" class="sheet"><div class="panel">
  <img src="assets/logo.webp" alt="Grow Up!" style="width:100%;margin:-6px 0 0">
- <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.5</p>
+ <p style="font-size:15px;color:var(--soft)">A ladn's Original · Version 1.7</p>
  <p style="font-size:20px;font-weight:600;margin-top:8px">Merge. Age. Discover.</p>
- <p class="cent" style="font-size:15px;margin-top:8px">Send the family up into the house, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock all 20 family portraits, and laugh at life along the way.</p>
+ <p class="cent" style="font-size:15px;margin-top:8px">Send the family up into the house, merge two of the same age and watch them grow up, from baby all the way to Sekuru and Gogo. Clear levels, unlock 20 new places to play in, and laugh at life along the way.</p>
  <div id="credits"></div>
  <hr>
  <div class="credit"><h4>Your story so far</h4><p id="aboutStats"></p></div>
@@ -171,25 +171,24 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 <div id="help" class="sheet"><div class="panel stack"><h2>How to play</h2>
  <p class="cent">👆 Slide your finger to aim, let go and they float up.</p>
  <p class="cent">👶 + 👶 = 🧒 Two of the same age merge and grow up.</p>
- <p class="cent">🎯 Reach the level's score to clear it. Your family and your score carry on into the next level, and every 5 levels unlocks a family portrait.</p>
+ <p class="cent">🎯 Reach the level's score to clear it. Your family and your score carry on into the next level, and every 5 levels takes them to a new place.</p>
  <p class="cent">🏠 Don't let the house get crowded down past the red line!</p>
  <p class="cent">🪙 Spend coins at the bottom to send someone off to school, work or kumusha, or to make them grow up fast. Tap a power-up, then tap the person.</p>
  <button class="btn" id="bHelpOk">Let's grow!</button></div></div>
 
-<div id="done" class="sheet"><div class="panel stack" style="text-align:center"><div class="big">🎉</div><h2 id="doneT">Level complete!</h2><p class="cent" id="doneP"></p><button class="btn" id="bNext">Next level</button><button class="btn alt" id="bDoneMenu">Main menu</button></div></div>
+<div id="done" class="sheet"><div class="panel stack" style="text-align:center"><div class="big" id="doneEm">🎉</div><canvas id="doneBg" width="300" height="450"></canvas><h2 id="doneT">Level complete!</h2><p class="cent" id="doneP"></p><button class="btn" id="bNext">Next level</button><button class="btn alt" id="bDoneMenu">Main menu</button></div></div>
 
 <div id="over" class="sheet"><div class="panel stack" style="text-align:center"><div class="big">🏠💥</div><h2>The house is too crowded!</h2><p class="cent" id="overP"></p><button class="btn" id="bRetry">Try again</button><button class="btn alt" id="bOverMenu">Main menu</button></div></div>
 
-<div id="portrait" class="sheet"><div class="panel"><p class="cat" id="pNew" style="color:var(--yel);margin-bottom:8px"></p><img id="pImg" alt="Family portrait"><h3 id="pT"></h3><p class="cat" id="pC"></p><p class="ch" id="pCh"></p><p class="hint">Press and hold the picture to save it to your Photos</p><button class="btn" id="bPortOk">Continue</button></div></div>
 
-<div id="gallery" class="sheet"><div class="panel"><h2>Family portraits</h2><p class="cent" id="galN" style="margin:-6px 0 12px;font-size:15px"></p><div class="galg" id="galG"></div><button class="btn" id="bGalClose" style="margin-top:14px">Close</button></div></div>
+<div id="gallery" class="sheet"><div class="panel"><h2>Backgrounds</h2><p class="cent" id="galN" style="margin:-6px 0 12px;font-size:15px"></p><div class="galg" id="galG"></div><button class="btn" id="bGalClose" style="margin-top:14px">Close</button></div></div>
 
 <div id="confirm" class="sheet"><div class="panel stack" style="text-align:center"><h2 id="cfT">Are you sure?</h2><p class="cent" id="cfP"></p><button class="btn pink" id="cfYes">Yes</button><button class="btn alt" id="cfNo">Cancel</button></div></div>
 
 <div id="toast"></div>
 <label id="hapL" style="position:fixed;left:-100px;top:-100px;opacity:0;pointer-events:none"><input type="checkbox" switch id="hapI" tabindex="-1"></label>
 <script src="matter.min.js"></script>
-<script src="portraits.js"></script>
+<script src="backgrounds.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
